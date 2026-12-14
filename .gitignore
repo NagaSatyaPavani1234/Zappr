@@ -1,0 +1,31 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Local database and its copies: real customers are in here
+*.db
+*.db-*
+*.db.*
+*.sqlite*
+*.bak
+backups/
+
+# Node
+node_modules/
+dist/
+
+# Logs, editor and tool files
+*.log
+.claude/
+.vscode/
+.DS_Store
+
+# Trained model (rebuilt on start)
+backend/model/

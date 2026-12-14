@@ -1,0 +1,147 @@
+@import 'tailwindcss';
+@import '@fontsource/tenor-sans';
+@import '@fontsource-variable/figtree';
+
+/* Every colour is taken from the logo: cream, gold, maroon, and tints of those three. */
+@theme {
+  --color-*: initial;
+  --color-cream: #fbf8f3;
+  --color-paper: #fffdfa;
+  --color-sand: #f5ecdc;
+  --color-line: #eadfcd;
+  --color-gold-light: #e8c27a;
+  --color-gold: #c9a063;
+  --color-bronze: #805c28;
+  --color-blush: #f6e9e6;
+  --color-maroon: #7f2a2a;
+  --color-wine: #5e1d1d;
+  --color-ink: #3f1b19;
+  --color-soft: #7d5a55;
+
+  --font-brand: 'Tenor Sans', 'Optima', sans-serif;
+  --font-sans: 'Figtree Variable', 'Nirmala UI', 'Noto Sans Telugu', 'Noto Sans Devanagari', system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
+  body {
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-brand);
+    font-weight: 400;
+    color: var(--color-maroon);
+    text-wrap: balance;
+  }
+  button,
+  select,
+  [type='checkbox'],
+  [type='radio'] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  input,
+  select,
+  textarea {
+    accent-color: var(--color-maroon);
+  }
+  dialog {
+    max-width: none;
+    max-height: none;
+    color: inherit;
+  }
+  ::placeholder {
+    color: #a58a80;
+  }
+  ::selection {
+    background: #f0d9a8;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+}
+
+@utility input {
+  width: 100%;
+  min-height: 2.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  background: var(--color-paper);
+  padding: 0.5rem 0.75rem;
+  font-size: 1rem;
+  color: var(--color-ink);
+  transition: border-color 150ms;
+  &:hover {
+    border-color: var(--color-gold-light);
+  }
+  &:focus {
+    border-color: var(--color-gold);
+    outline: 2px solid color-mix(in srgb, var(--color-gold-light) 45%, transparent);
+    outline-offset: 0;
+  }
+}
+
+/* Draws the Z like a pen stroke on the login page. */
+.draw path {
+  stroke-dasharray: 1;
+  animation: draw 1.6s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+.draw circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dot 300ms 1.5s ease-out both;
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes dot {
+  from {
+    transform: scale(0);
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(2rem);
+    opacity: 0;
+  }
+}
+.slide-in {
+  animation: slide-in 200ms ease-out;
+}
+dialog::backdrop {
+  background: rgb(63 27 25 / 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
