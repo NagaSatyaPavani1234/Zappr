@@ -71,6 +71,18 @@ def build(shop: str, to: str, text: str, language: str, reply_to: str = "") -> E
     return mail
 
 
+def reset_mail(to: str, code: str, minutes: int) -> EmailMessage:
+    mail = EmailMessage()
+    mail["From"] = formataddr(("Zappr", config.GMAIL_ADDRESS))
+    mail["To"] = to
+    mail["Subject"] = "Your Zappr code"
+    mail["Date"] = formatdate(localtime=True)
+    mail["Message-ID"] = make_msgid(domain="gmail.com")
+    mail.set_content(f"Your code to set a new Zappr password is {code}\n\nIt works for {minutes} minutes. "
+                     "Do not share it with anyone. If you did not ask for it, ignore this email.\n")
+    return mail
+
+
 def connect():
     try:
         server = smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=20, context=ssl.create_default_context())

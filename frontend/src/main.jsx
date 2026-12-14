@@ -7,6 +7,7 @@ import { Loading } from './ui'
 // Each page loads only when it is opened, so the customer form stays fast on phones.
 const Layout = lazy(() => import('./Layout'))
 const Login = lazy(() => import('./pages/Login'))
+const Forgot = lazy(() => import('./pages/Forgot'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const FollowUps = lazy(() => import('./pages/FollowUps'))
 const Enquiries = lazy(() => import('./pages/Enquiries'))
@@ -24,6 +25,7 @@ createRoot(document.getElementById('root')).render(
         <Routes>
           <Route path="/f/:slug" element={<PublicForm />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/forgot" element={<Forgot />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/register" element={<Login register />} />
           <Route element={<Layout />}>

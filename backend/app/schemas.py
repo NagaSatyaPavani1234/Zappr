@@ -70,6 +70,27 @@ class Clean(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
 
+class Forgot(Clean):
+    email: Email
+
+
+class Reset(Clean):
+    email: Email
+    code: str = Field(min_length=6, max_length=30)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class PasswordChange(Clean):
+    current: str = Field(max_length=128)
+    password: str = Field("", max_length=128)
+
+    @model_validator(mode="after")
+    def long_enough(self):
+        if self.password and len(self.password) < 8:
+            raise ValueError("The new password needs at least 8 characters")
+        return self
+
+
 class FormField(Clean):
     """One question the owner adds to the customer form."""
     id: str = Field("", max_length=20, pattern=r"^[a-z0-9_]*$")

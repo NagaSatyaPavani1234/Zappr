@@ -13,6 +13,7 @@ class Business(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(200), unique=True)
     password_hash: Mapped[str] = mapped_column(String(200))
+    recovery_hash: Mapped[str] = mapped_column(String(200), default="", server_default="")  # for a forgotten password, see recovery.py
     name: Mapped[str] = mapped_column(String(120))
     owner_name: Mapped[str] = mapped_column(String(80), default="")
     category: Mapped[str] = mapped_column(String(40))

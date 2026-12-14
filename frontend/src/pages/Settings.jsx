@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { api } from '../api'
+import { api, session } from '../api'
+import { RecoveryCode } from '../AuthFrame'
 import { forEditing, FormEditor, forSaving } from '../CustomForm'
 import EmailSetup from '../EmailSetup'
 import { Button, Card, Field, PageTitle, Problem, useApp, useLoad } from '../ui'
@@ -45,6 +46,8 @@ export default function Settings() {
             <Problem>{error}</Problem>
           </form>
         </Card>
+
+        {!me.is_demo && <PasswordCard />}
 
         <FormCard />
 
@@ -126,6 +129,40 @@ function FormCard() {
         </div>
         <Problem>{problem}</Problem>
       </form>
+    </Card>
+  )
+}
+
+function PasswordCard() {
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const [saved, setSaved] = useState(null)
+  const save = async (event) => {
+    event.preventDefault()
+    const body = Object.fromEntries(new FormData(event.currentTarget))
+    setBusy(true)
+    setProblem('')
+    try {
+      const result = await api('/me/password', { method: 'PUT', body })
+      session.start(result.token)
+      setSaved(result.recovery_code)
+    } catch (e) {
+      setProblem(e.message)
+    }
+    setBusy(false)
+  }
+  return (
+    <Card title="Password and recovery code">
+      {saved ? (
+        <RecoveryCode code={saved} onDone={() => setSaved(null)} done="I saved it" />
+      ) : (
+        <form onSubmit={save} className="space-y-4">
+          <Field label="Current password" name="current" type="password" required maxLength={128} autoComplete="current-password" />
+          <Field label="New password (optional)" name="password" type="password" minLength={8} maxLength={128} autoComplete="new-password" hint="Leave it empty to get only a new recovery code. The old code stops working." />
+          <Button type="submit" busy={busy}>{busy ? 'Saving...' : 'Save'}</Button>
+          <Problem>{problem}</Problem>
+        </form>
+      )}
     </Card>
   )
 }

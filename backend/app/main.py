@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
-from . import admin, ai, auth, config, customform, followups, leads, mailer, ml, schemas, seed
+from . import admin, ai, auth, config, customform, followups, leads, mailer, ml, recovery, schemas, seed
 from .auth import current_business, limit, visitor
 from .db import Base, SessionLocal, engine, get_db
 from .models import Business, Lead, Product
@@ -28,6 +28,7 @@ def add_new_columns():
                               ("businesses", "blocked", "BOOLEAN NOT NULL DEFAULT FALSE"),
                               ("businesses", "reply_email", "VARCHAR(200) NOT NULL DEFAULT ''"),
                               ("businesses", "form_fields", "JSON"),
+                              ("businesses", "recovery_hash", "VARCHAR(200) NOT NULL DEFAULT ''"),
                               ("products", "variants", "VARCHAR(300) NOT NULL DEFAULT ''"),
                               ("leads", "needed_by", "DATE"), ("leads", "answers", "JSON")):
         if name not in {column["name"] for column in inspect(engine).get_columns(table)}:
@@ -76,7 +77,7 @@ def options(request: Request):
     return {"categories": config.CATEGORIES, "sources": config.SOURCES, "statuses": config.STATUSES,
             "reasons": config.REASONS, "languages": config.LANGUAGES, "suggested_fields": customform.SUGGESTED, "interests": config.INTERESTS,
             "demos": list(seed.DEMO_SHOPS) if _demo_allowed(request) else [],
-            "online_demo": config.PUBLIC_DEMO}
+            "online_demo": config.PUBLIC_DEMO, "reset_by_email": recovery.by_email()}
 
 
 @app.post("/api/auth/register", status_code=201)
@@ -95,8 +96,9 @@ def register(data: schemas.Register, request: Request, db: Session = Depends(get
     if data.sample_data and data.category != "Other":
         seed.add_products(db, business)
         seed.add_sample_leads(db, business)
+    code = recovery.new_code(business)
     db.commit()
-    return {"token": auth.make_token(business), "business": about(business)}
+    return {"token": auth.make_token(business), "business": about(business), "recovery_code": code}
 
 
 @app.post("/api/auth/login")
@@ -106,7 +108,8 @@ def login(data: schemas.Login, request: Request, db: Session = Depends(get_db)):
     if not business or not auth.check_password(data.password, business.password_hash):
         if config.ADMIN_READY and data.email.strip().lower() == config.ADMIN_EMAIL and mailer.here(request):
             raise HTTPException(400, "This page is for shops. To log in as the Zappr admin, click Zappr admin below.")
-        raise HTTPException(400, "The email or password is wrong.")
+        raise HTTPException(400, "The email or password is wrong." + (
+            " This trial website erases accounts when it restarts, so you may need to register again." if config.PUBLIC_DEMO else ""))
     if business.blocked:
         raise HTTPException(403, auth.BLOCKED)
     return {"token": auth.make_token(business), "business": about(business)}
@@ -331,6 +334,7 @@ app.include_router(leads.router)
 app.include_router(followups.router)
 app.include_router(mailer.router)
 app.include_router(admin.router)
+app.include_router(recovery.router)
 
 
 # ---------- the website itself (built by "npm run build") ----------

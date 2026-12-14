@@ -47,9 +47,14 @@ def check_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(hash_password(password, salt), stored)
 
 
+def _password_mark(business: Business) -> str:
+    """Changes with the password, so a new password also logs out every other device."""
+    return hashlib.sha256(business.password_hash.encode()).hexdigest()[:16]
+
+
 def make_token(business: Business) -> str:
     expires = datetime.now(timezone.utc) + timedelta(days=3)
-    return jwt.encode({"sub": str(business.id), "shop": business.slug, "exp": expires}, config.JWT_SECRET, algorithm="HS256")
+    return jwt.encode({"sub": str(business.id), "shop": business.slug, "pass": _password_mark(business), "exp": expires}, config.JWT_SECRET, algorithm="HS256")
 
 
 def current_business(
@@ -60,6 +65,8 @@ def current_business(
         business = db.get(Business, int(data["sub"]))
         if business and data.get("shop", business.slug) != business.slug:
             business = None  # the database was reset, and this number now belongs to another shop
+        if business and data.get("pass", _password_mark(business)) != _password_mark(business):
+            business = None  # the password was changed
     except (AttributeError, jwt.PyJWTError, KeyError, ValueError):
         business = None
     if not business:
