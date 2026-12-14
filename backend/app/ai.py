@@ -50,12 +50,19 @@ def _count(name: str):
         log.warning("Could not count a Gemini request")
 
 
+def _used_today() -> int:
+    with SessionLocal() as db:
+        return sum(row.count for row in db.query(Usage).filter(Usage.day == config.now().date()))
+
+
 def _ask(prompt: str, timeout: int = 15) -> dict:
     """Send a prompt and return the JSON reply."""
     if not config.GEMINI_API_KEY:
         raise GeminiError("no key")
     if time.time() < _paused_until:
         raise GeminiError("paused")
+    if config.PUBLIC_DEMO and _used_today() >= config.GEMINI_DAILY_LIMIT:
+        raise _pause(600, "Today's Gemini limit for this website is reached")
     try:
         for attempt in range(2):
             response = httpx.post(
@@ -147,110 +154,110 @@ Customer text:
     }, engine
 
 
-GREETING = {"English": "Hi {name}, this is {business}. ", "Telugu": "నమస్తే {name} గారు, {business} నుండి మెసేజ్ చేస్తున్నాం. ",
-            "Hindi": "नमस्ते {name} जी, {business} से बात कर रहे हैं। "}
+GREETING = {"English": "Hi {name}, {business} here. ", "Telugu": "నమస్తే {name} గారు, {business} నుండి. ",
+            "Hindi": "नमस्ते {name} जी, {business} से। "}
 TEMPLATES = {
     "English": {
-        "cheaper": "You asked about {product}. We also have {option} at {price}, which fits your budget. Would you like to see photos?",
-        "offer": "You asked about {product}. We would like to find a price that works for you. Shall we talk about the options?",
-        "similar": "{product} is not available right now, but we have {option} at {price}, which is very similar. Would you like to see photos?",
-        "restock": "{product} is not available right now. Shall we message you as soon as it is back?",
-        "back": "Good news, {product} is in stock again. Would you like us to keep one for you?",
-        "size": "You asked about {product}. Which size do you need? We will check it and message you as soon as it is available.",
-        "delivery": "You asked about delivery for {product}. {delivery} Shall we go ahead with your order?",
-        "info": "You asked about {product}. {details} Would you like us to send photos?",
-        "contact": "Thank you for asking about {product}. Are you still looking for it? We are happy to help with any questions.",
-        "close": "Thank you for your reply about {product}. Would you like us to confirm your order?",
-        "remind": "Just checking if you are still interested in {product}. Do you have any questions for us?",
-        "thanks": "Thank you for buying {product} from us! We hope you love it. How was your experience?",
-        "stop": "Thank you for your time. Whenever you need {product}, we are happy to help.",
+        "cheaper": "You asked about {product}. We also have {option} for {price}. Shall I send photos?",
+        "offer": "You asked about {product}. We can talk about the price. Are you still looking for it?",
+        "similar": "{product} is out of stock now. We have {option}, which is similar, for {price}. Shall I send photos?",
+        "restock": "{product} is out of stock now. Shall I message you when it comes?",
+        "back": "{product} is in stock again. Shall I keep one aside for you?",
+        "size": "You asked about {product}. Which size do you want? I will check and tell you.",
+        "delivery": "You asked about delivery for {product}. {delivery} Shall I book the order?",
+        "info": "You asked about {product}. {details} Shall I send photos?",
+        "contact": "You asked about {product}. Are you still looking for it?",
+        "close": "Thanks for replying about {product}. Shall I book the order?",
+        "remind": "Are you still looking for {product}? If you want to ask anything, just message here.",
+        "thanks": "Thank you for buying {product} from us. Did you like it?",
+        "stop": "No problem. If you need {product} later, just message us.",
     },
     "Telugu": {
-        "cheaper": "మీరు {product} గురించి అడిగారు. మీ బడ్జెట్‌లో {option} కూడా {price}కి ఉంది. ఫోటోలు పంపమంటారా?",
-        "offer": "మీరు {product} గురించి అడిగారు. మీకు వీలైన ధర గురించి మాట్లాడుకుందామా?",
-        "similar": "{product} ప్రస్తుతం స్టాక్‌లో లేదు. అలాంటిదే {option} {price}కి ఉంది. ఫోటోలు పంపమంటారా?",
-        "restock": "{product} ప్రస్తుతం స్టాక్‌లో లేదు. మళ్ళీ రాగానే మీకు మెసేజ్ చేయమంటారా?",
-        "back": "{product} మళ్ళీ స్టాక్‌లోకి వచ్చింది. మీ కోసం ఒకటి పక్కన పెట్టమంటారా?",
-        "size": "మీరు {product} గురించి అడిగారు. మీకు ఏ సైజ్ కావాలి? చూసి వెంటనే చెబుతాం.",
-        "delivery": "మీరు {product} డెలివరీ గురించి అడిగారు. {delivery} ఆర్డర్ కన్ఫర్మ్ చేయమంటారా?",
-        "info": "మీరు {product} గురించి అడిగారు. {details} ఫోటోలు పంపమంటారా?",
-        "contact": "{product} గురించి అడిగినందుకు ధన్యవాదాలు. మీకు ఇంకా అది కావాలా? ఏమైనా సందేహాలు ఉంటే అడగండి.",
-        "close": "{product} గురించి రిప్లై ఇచ్చినందుకు ధన్యవాదాలు. మీ ఆర్డర్ కన్ఫర్మ్ చేయమంటారా?",
-        "remind": "{product} మీద మీకు ఇంకా ఆసక్తి ఉందా? ఏమైనా సందేహాలు ఉన్నాయా?",
-        "thanks": "{product} కొన్నందుకు ధన్యవాదాలు! మీకు నచ్చిందా?",
-        "stop": "మీ సమయానికి ధన్యవాదాలు. {product} ఎప్పుడు కావాలన్నా మమ్మల్ని అడగండి.",
+        "cheaper": "మీరు {product} అడిగారు కదా. మీ బడ్జెట్‌లో {option} కూడా ఉంది, {price}. ఫోటోలు పంపమంటారా?",
+        "offer": "మీరు {product} అడిగారు కదా. రేటు గురించి మాట్లాడుకుందాం. ఇంకా కావాలా?",
+        "similar": "{product} ఇప్పుడు స్టాక్ లేదు. అలాంటిదే {option} ఉంది, {price}. ఫోటోలు పంపమంటారా?",
+        "restock": "{product} ఇప్పుడు స్టాక్ లేదు. రాగానే మెసేజ్ చేయమంటారా?",
+        "back": "{product} మళ్ళీ స్టాక్ వచ్చింది. మీ కోసం ఒకటి పక్కన పెట్టమంటారా?",
+        "size": "మీరు {product} అడిగారు కదా. ఏ సైజ్ కావాలి? చూసి చెబుతాను.",
+        "delivery": "మీరు {product} డెలివరీ గురించి అడిగారు కదా. {delivery} ఆర్డర్ పెట్టమంటారా?",
+        "info": "మీరు {product} అడిగారు కదా. {details} ఫోటోలు పంపమంటారా?",
+        "contact": "మీరు {product} అడిగారు కదా. ఇంకా కావాలా?",
+        "close": "{product} గురించి రిప్లై ఇచ్చినందుకు థాంక్స్. ఆర్డర్ పెట్టమంటారా?",
+        "remind": "{product} ఇంకా కావాలా? ఏమైనా అడగాలంటే ఇక్కడే మెసేజ్ చేయండి.",
+        "thanks": "{product} మా దగ్గర కొన్నందుకు థాంక్స్. మీకు నచ్చిందా?",
+        "stop": "పర్లేదు. {product} ఎప్పుడైనా కావాలంటే మెసేజ్ చేయండి.",
     },
     "Hindi": {
-        "cheaper": "आपने {product} के बारे में पूछा था। आपके बजट में {option} भी {price} में है। क्या फ़ोटो भेजें?",
-        "offer": "आपने {product} के बारे में पूछा था। क्या हम आपके लिए सही कीमत पर बात कर सकते हैं?",
-        "similar": "{product} अभी स्टॉक में नहीं है। वैसा ही {option} {price} में है। क्या फ़ोटो भेजें?",
-        "restock": "{product} अभी स्टॉक में नहीं है। वापस आते ही आपको मैसेज करें?",
-        "back": "{product} फिर से स्टॉक में आ गया है। क्या आपके लिए एक रख दें?",
-        "size": "आपने {product} के बारे में पूछा था। आपको कौन सा साइज़ चाहिए? देखकर तुरंत बताएँगे।",
-        "delivery": "आपने {product} की डिलीवरी के बारे में पूछा था। {delivery} क्या ऑर्डर कन्फ़र्म करें?",
-        "info": "आपने {product} के बारे में पूछा था। {details} क्या फ़ोटो भेजें?",
-        "contact": "{product} के बारे में पूछने के लिए धन्यवाद। क्या आपको अब भी यह चाहिए? कोई सवाल हो तो ज़रूर पूछें।",
-        "close": "{product} के बारे में जवाब देने के लिए धन्यवाद। क्या आपका ऑर्डर कन्फ़र्म करें?",
-        "remind": "क्या आपको अब भी {product} में रुचि है? कोई सवाल हो तो बताइए।",
-        "thanks": "{product} खरीदने के लिए धन्यवाद! आपको कैसा लगा?",
-        "stop": "आपके समय के लिए धन्यवाद। जब भी {product} चाहिए हो, हमें बताइए।",
+        "cheaper": "आपने {product} पूछा था। आपके बजट में {option} भी है, {price}। फ़ोटो भेजूँ?",
+        "offer": "आपने {product} पूछा था। रेट पर बात कर लेते हैं। अभी भी चाहिए?",
+        "similar": "{product} अभी स्टॉक में नहीं है। वैसा ही {option} है, {price}। फ़ोटो भेजूँ?",
+        "restock": "{product} अभी स्टॉक में नहीं है। आते ही मैसेज कर दूँ?",
+        "back": "{product} फिर से आ गया है। आपके लिए एक रख दूँ?",
+        "size": "आपने {product} पूछा था। कौन सा साइज़ चाहिए? देखकर बताते हैं।",
+        "delivery": "आपने {product} की डिलीवरी के बारे में पूछा था। {delivery} ऑर्डर लगा दूँ?",
+        "info": "आपने {product} पूछा था। {details} फ़ोटो भेजूँ?",
+        "contact": "आपने {product} पूछा था। अभी भी चाहिए?",
+        "close": "{product} के लिए जवाब देने का शुक्रिया। ऑर्डर लगा दूँ?",
+        "remind": "{product} अभी भी चाहिए? कुछ पूछना हो तो यहीं मैसेज कर दीजिए।",
+        "thanks": "{product} हमसे लेने का शुक्रिया। आपको पसंद आया?",
+        "stop": "कोई बात नहीं। {product} जब भी चाहिए, मैसेज कर दीजिए।",
     },
 }
 # A salon customer books a time instead of ordering a product.
 SALON = {
     "English": {
-        "cheaper": "You asked about {product}. We also have {option} at {price}, which fits your budget. Would you like to book a time?",
-        "similar": "{product} is not available right now, but we have {option} at {price}, which is similar. Would you like to book a time?",
-        "restock": "{product} is not available right now. Shall we message you as soon as it is available?",
-        "back": "Good news, {product} is available again. Would you like to book a time?",
-        "delivery": "You asked about home service for {product}. Shall we book a time for you?",
-        "info": "You asked about {product}. {details} Would you like to book a time?",
-        "close": "Thank you for your reply about {product}. Shall we book a time for you?",
-        "thanks": "Thank you for choosing us for {product}! We hope you love it. How was your experience?",
+        "cheaper": "You asked about {product}. We also have {option} for {price}. Shall I book a time?",
+        "similar": "{product} is not available now. We have {option}, which is similar, for {price}. Shall I book a time?",
+        "restock": "{product} is not available now. Shall I message you when we start it again?",
+        "back": "{product} is available again. Shall I book a time for you?",
+        "delivery": "You asked about home service for {product}. Shall I book a time?",
+        "info": "You asked about {product}. {details} Shall I book a time?",
+        "close": "Thanks for replying about {product}. Shall I book a time?",
+        "thanks": "Thank you for coming to us for {product}. Did you like it?",
     },
     "Telugu": {
-        "cheaper": "మీరు {product} గురించి అడిగారు. మీ బడ్జెట్‌లో {option} కూడా {price}కి ఉంది. మీ కోసం టైమ్ బుక్ చేయమంటారా?",
-        "similar": "{product} ప్రస్తుతం అందుబాటులో లేదు. అలాంటిదే {option} {price}కి ఉంది. మీ కోసం టైమ్ బుక్ చేయమంటారా?",
-        "restock": "{product} ప్రస్తుతం అందుబాటులో లేదు. మళ్ళీ మొదలవగానే మీకు మెసేజ్ చేయమంటారా?",
-        "back": "{product} మళ్ళీ అందుబాటులోకి వచ్చింది. మీ కోసం టైమ్ బుక్ చేయమంటారా?",
-        "delivery": "మీరు {product} కోసం హోమ్ సర్వీస్ గురించి అడిగారు. మీ కోసం టైమ్ బుక్ చేయమంటారా?",
-        "info": "మీరు {product} గురించి అడిగారు. {details} మీ కోసం టైమ్ బుక్ చేయమంటారా?",
-        "close": "{product} గురించి రిప్లై ఇచ్చినందుకు ధన్యవాదాలు. మీ కోసం టైమ్ బుక్ చేయమంటారా?",
-        "thanks": "{product} కోసం మా దగ్గరికి వచ్చినందుకు ధన్యవాదాలు! మీకు నచ్చిందా?",
+        "cheaper": "మీరు {product} అడిగారు కదా. మీ బడ్జెట్‌లో {option} కూడా ఉంది, {price}. టైమ్ బుక్ చేయమంటారా?",
+        "similar": "{product} ఇప్పుడు లేదు. అలాంటిదే {option} ఉంది, {price}. టైమ్ బుక్ చేయమంటారా?",
+        "restock": "{product} ఇప్పుడు లేదు. మళ్ళీ మొదలవగానే మెసేజ్ చేయమంటారా?",
+        "back": "{product} మళ్ళీ మొదలైంది. మీకు టైమ్ బుక్ చేయమంటారా?",
+        "delivery": "మీరు {product} కోసం హోమ్ సర్వీస్ అడిగారు కదా. టైమ్ బుక్ చేయమంటారా?",
+        "info": "మీరు {product} అడిగారు కదా. {details} టైమ్ బుక్ చేయమంటారా?",
+        "close": "{product} గురించి రిప్లై ఇచ్చినందుకు థాంక్స్. టైమ్ బుక్ చేయమంటారా?",
+        "thanks": "{product} కోసం మా దగ్గరికి వచ్చినందుకు థాంక్స్. మీకు నచ్చిందా?",
     },
     "Hindi": {
-        "cheaper": "आपने {product} के बारे में पूछा था। आपके बजट में {option} भी {price} में है। क्या आपके लिए टाइम बुक करें?",
-        "similar": "{product} अभी उपलब्ध नहीं है। वैसा ही {option} {price} में है। क्या आपके लिए टाइम बुक करें?",
-        "restock": "{product} अभी उपलब्ध नहीं है। शुरू होते ही आपको मैसेज करें?",
-        "back": "{product} फिर से उपलब्ध है। क्या आपके लिए टाइम बुक करें?",
-        "delivery": "आपने {product} के लिए होम सर्विस के बारे में पूछा था। क्या आपके लिए टाइम बुक करें?",
-        "info": "आपने {product} के बारे में पूछा था। {details} क्या आपके लिए टाइम बुक करें?",
-        "close": "{product} के बारे में जवाब देने के लिए धन्यवाद। क्या आपके लिए टाइम बुक करें?",
-        "thanks": "{product} के लिए हमारे यहाँ आने का धन्यवाद! आपको कैसा लगा?",
+        "cheaper": "आपने {product} पूछा था। आपके बजट में {option} भी है, {price}। टाइम बुक कर दूँ?",
+        "similar": "{product} अभी नहीं हो रहा। वैसा ही {option} है, {price}। टाइम बुक कर दूँ?",
+        "restock": "{product} अभी नहीं हो रहा। शुरू होते ही मैसेज कर दूँ?",
+        "back": "{product} फिर से शुरू हो गया है। आपके लिए टाइम बुक कर दूँ?",
+        "delivery": "आपने {product} के लिए होम सर्विस पूछी थी। टाइम बुक कर दूँ?",
+        "info": "आपने {product} पूछा था। {details} टाइम बुक कर दूँ?",
+        "close": "{product} के लिए जवाब देने का शुक्रिया। टाइम बुक कर दूँ?",
+        "thanks": "{product} के लिए हमारे यहाँ आने का शुक्रिया। आपको पसंद आया?",
     },
 }
 # One sentence for each earlier product, so one message covers everything the customer asked about.
 ALSO = {
-    "English": {"available": "You also asked about {product}, which is available at {price}.",
-                "cheaper": "You also asked about {product}, and we have {option} at {price} too.",
-                "similar": "You also asked about {product}. It is not available right now, but we have {option} at {price}.",
-                "restock": "You also asked about {product}, which is not available right now.",
-                "plain": "You also asked about {product}."},
+    "English": {"available": "You asked about {product} too, it is here for {price}.",
+                "cheaper": "You asked about {product} too, and we have {option} for {price}.",
+                "similar": "{product} that you asked about is not there now, but {option} is, for {price}.",
+                "restock": "{product} that you asked about is not there now.",
+                "plain": "You asked about {product} too."},
     "Telugu": {"available": "మీరు {product} గురించి కూడా అడిగారు, అది {price}కి ఉంది.",
                "cheaper": "మీరు {product} గురించి కూడా అడిగారు, అలాంటిదే {option} {price}కి ఉంది.",
-               "similar": "మీరు అడిగిన {product} ప్రస్తుతం అందుబాటులో లేదు, కానీ {option} {price}కి ఉంది.",
-               "restock": "మీరు అడిగిన {product} ప్రస్తుతం అందుబాటులో లేదు.",
+               "similar": "మీరు అడిగిన {product} ఇప్పుడు లేదు, కానీ {option} {price}కి ఉంది.",
+               "restock": "మీరు అడిగిన {product} ఇప్పుడు లేదు.",
                "plain": "మీరు {product} గురించి కూడా అడిగారు."},
-    "Hindi": {"available": "आपने {product} के बारे में भी पूछा था, वह {price} में उपलब्ध है।",
+    "Hindi": {"available": "आपने {product} के बारे में भी पूछा था, वह {price} में है।",
               "cheaper": "आपने {product} के बारे में भी पूछा था, वैसा ही {option} {price} में है।",
-              "similar": "आपने {product} के बारे में भी पूछा था। वह अभी उपलब्ध नहीं है, लेकिन {option} {price} में है।",
-              "restock": "आपने {product} के बारे में भी पूछा था, वह अभी उपलब्ध नहीं है।",
+              "similar": "आपने {product} के बारे में भी पूछा था। वह अभी नहीं है, लेकिन {option} {price} में है।",
+              "restock": "आपने {product} के बारे में भी पूछा था, वह अभी नहीं है।",
               "plain": "आपने {product} के बारे में भी पूछा था।"},
 }
 OUR_PRODUCT = {"English": "our product", "Telugu": "మా ప్రోడక్ట్", "Hindi": "हमारा प्रोडक्ट"}
 DELIVERY_DAYS = {"English": "It takes about {days} days.", "Telugu": "సుమారు {days} రోజుల్లో డెలివరీ అవుతుంది.",
                  "Hindi": "लगभग {days} दिन में डिलीवरी हो जाती है।"}
-NEED = {"English": "You need it by {day}.", "Telugu": "మీకు ఇది {day} లోపు కావాలి అన్నారు.", "Hindi": "आपको यह {day} तक चाहिए।"}
+NEED = {"English": "You said you need it by {day}.", "Telugu": "మీకు ఇది {day} లోపు కావాలి అన్నారు.", "Hindi": "आपको यह {day} तक चाहिए।"}
 NEED_SALON = {"English": "You asked for {day}.", "Telugu": "మీరు {day}కి అడిగారు.", "Hindi": "आपने {day} के लिए पूछा था।"}
 PRICE_IS = {"English": "The price is {price}.", "Telugu": "ధర {price}.", "Hindi": "कीमत {price} है।"}
 
@@ -300,8 +307,13 @@ def _invents_numbers(message: str, allowed: str) -> bool:
     return bool(numbers(message) - numbers(allowed))
 
 
-RULES = f"""Rewrite each WhatsApp draft from a small shop so it sounds warm, natural and personal.
-English: use simple English. Telugu: {SCRIPT["Telugu"]} Hindi: {SCRIPT["Hindi"]}
+RULES = f"""Rewrite each WhatsApp draft the way the owner of a small Indian shop would type it on their own phone.
+Plain and short, like talking to a customer they know. Ordinary shop words, like stock, size, photo, order, rate.
+No marketing words (perfect, beautiful, amazing, explore, collection, delighted, special, elevate). Do not praise the product. No emojis, no exclamation marks, no dashes.
+Do not write "I hope you are well", "feel free", "we would love to", "happy to help" or "just checking in". Do not add a closing line after the question.
+Start customers' messages differently where you can, so they do not all look the same.
+Start with the greeting and say who is writing, as in the draft ("Siri Boutique here").
+English: simple, with correct grammar. Telugu: {SCRIPT["Telugu"]} Hindi: {SCRIPT["Hindi"]}
 Copy the customer's name, the product names and the shop's name exactly as they are in the draft, in English letters.
 Do not guess if the customer is a man or a woman.
 Keep the same meaning, the same offer and the same question as the draft. Say the shop's name once.

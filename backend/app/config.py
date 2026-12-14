@@ -17,9 +17,11 @@ def env(name: str, default: str = "") -> str:
 
 GEMINI_API_KEY = env("GEMINI_API_KEY")
 GEMINI_MODEL = env("GEMINI_MODEL", "gemini-flash-lite-latest")  # the bigger Flash models were too slow
+GEMINI_DAILY_LIMIT = 400  # requests a day on the live website, so strangers cannot use up the key
 DATABASE_URL = env("DATABASE_URL", f"sqlite:///{(BASE_DIR / 'zappr.db').as_posix()}")
 JWT_SECRET = env("JWT_SECRET") or secrets.token_hex(32)
-PUBLIC_URL = env("PUBLIC_URL").rstrip("/")  # the website address, once Zappr is online
+PUBLIC_URL = env("PUBLIC_URL", env("RENDER_EXTERNAL_URL")).rstrip("/")  # the website address, once Zappr is online (Render fills in its own)
+PUBLIC_DEMO = env("PUBLIC_DEMO") == "1"  # the live website: anyone may open a demo shop, and each visitor gets their own copy
 GMAIL_ADDRESS = env("GMAIL_ADDRESS")
 GMAIL_APP_PASSWORD = "".join(env("GMAIL_APP_PASSWORD").split())  # Google shows it with spaces
 EMAIL_READY = bool(GMAIL_ADDRESS and GMAIL_APP_PASSWORD)

@@ -13,7 +13,7 @@ from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from . import ai, config, mailer, schemas
-from .auth import bearer, limit
+from .auth import bearer, limit, visitor
 from .db import get_db
 from .models import Activity, Business, Lead, Usage
 
@@ -47,7 +47,8 @@ def status(request: Request):
 
 @router.post("/login")
 def login(data: schemas.Login, request: Request):
-    limit(f"admin:{request.client.host}", 10)
+    limit(f"admin:{visitor(request)}", 10)
+    limit("admin:everyone", 50)  # also stops guessing from many addresses
     if not _allowed(request):
         raise HTTPException(403, "The admin page only opens on the computer that runs Zappr.")
     if not config.ADMIN_READY:

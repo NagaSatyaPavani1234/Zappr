@@ -102,6 +102,9 @@ export default function Login({ register = false }) {
               {busy ? 'Please wait...' : register ? 'Create account' : 'Log in'}
             </Button>
           </form>
+          {options.data?.online_demo && (
+            <p className="mt-4 text-sm text-soft">This is a trial website. Everything typed here is erased when it restarts, so please do not enter real customers' details.</p>
+          )}
           {!register && options.data?.demos.length > 0 && (
             <section className="mt-8 border-t border-line pt-6">
               <h2 className="text-lg">Or open a demo shop</h2>

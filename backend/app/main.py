@@ -15,7 +15,7 @@ from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
 from . import admin, ai, auth, config, customform, followups, leads, mailer, ml, schemas, seed
-from .auth import current_business, limit
+from .auth import current_business, limit, visitor
 from .db import Base, SessionLocal, engine, get_db
 from .models import Business, Lead, Product
 
@@ -46,7 +46,7 @@ async def lifespan(_):
     Base.metadata.create_all(engine)
     add_new_columns()
     ml.get()
-    if config.DEMO_LOGIN:
+    if config.DEMO_LOGIN and not config.PUBLIC_DEMO:
         with SessionLocal() as db:
             seed.create_demo(db)
     yield
@@ -68,19 +68,20 @@ def about(business) -> dict:
 
 
 def _demo_allowed(request) -> bool:
-    return config.DEMO_LOGIN and request.client is not None and request.client.host in ("127.0.0.1", "::1")
+    return config.PUBLIC_DEMO or (config.DEMO_LOGIN and mailer.here(request))
 
 
 @app.get("/api/options")
 def options(request: Request):
     return {"categories": config.CATEGORIES, "sources": config.SOURCES, "statuses": config.STATUSES,
             "reasons": config.REASONS, "languages": config.LANGUAGES, "suggested_fields": customform.SUGGESTED, "interests": config.INTERESTS,
-            "demos": list(seed.DEMO_SHOPS) if _demo_allowed(request) else []}
+            "demos": list(seed.DEMO_SHOPS) if _demo_allowed(request) else [],
+            "online_demo": config.PUBLIC_DEMO}
 
 
 @app.post("/api/auth/register", status_code=201)
 def register(data: schemas.Register, request: Request, db: Session = Depends(get_db)):
-    limit(f"register:{request.client.host}", 10)
+    limit(f"register:{visitor(request)}", 10)
     if db.query(Business).filter_by(email=data.email).first():
         raise HTTPException(409, "This email already has an account. Please log in.")
     slug = re.sub(r"[^a-z0-9]+", "-", data.business_name.lower()).strip("-")[:40] or "shop"
@@ -100,7 +101,7 @@ def register(data: schemas.Register, request: Request, db: Session = Depends(get
 
 @app.post("/api/auth/login")
 def login(data: schemas.Login, request: Request, db: Session = Depends(get_db)):
-    limit(f"login:{request.client.host}", 20)
+    limit(f"login:{visitor(request)}", 20)
     business = db.query(Business).filter_by(email=data.email.lower()).first()
     if not business or not auth.check_password(data.password, business.password_hash):
         if config.ADMIN_READY and data.email.strip().lower() == config.ADMIN_EMAIL and mailer.here(request):
@@ -117,8 +118,12 @@ def demo(request: Request, data: schemas.DemoIn = schemas.DemoIn(), db: Session 
         raise HTTPException(403, "The demo only opens on the computer that runs Zappr.")
     if data.category not in seed.DEMO_SHOPS:
         raise HTTPException(404, "There is no demo shop for this business type.")
+    if config.PUBLIC_DEMO:
+        limit(f"demo:{visitor(request)}", 20)
     with _demo_lock:  # two quick clicks must not make the same shop twice
-        business = seed.create_demo(db, data.category)
+        if config.PUBLIC_DEMO:
+            seed.remove_old_demos(db)
+        business = seed.create_demo(db, data.category, own_copy=config.PUBLIC_DEMO)
     if business.blocked:
         raise HTTPException(403, auth.BLOCKED)
     return {"token": auth.make_token(business), "business": about(business)}
@@ -302,7 +307,7 @@ def public_form(slug: str, db: Session = Depends(get_db)):
 @app.post("/api/public/{slug}", status_code=201)
 def public_submit(slug: str, data: schemas.PublicLead, request: Request, db: Session = Depends(get_db)):
     business = _by_slug(slug, db)
-    limit(f"form:{request.client.host}", 20)
+    limit(f"form:{visitor(request)}", 20)
     try:
         answers = customform.read_answers(business, data.answers, strict=True)
     except ValueError as problem:
@@ -338,7 +343,7 @@ def unknown_api(path: str):
 app.mount("/assets", StaticFiles(directory=config.FRONTEND_DIST / "assets", check_dir=False), name="assets")
 
 
-@app.get("/{path:path}", include_in_schema=False)
+@app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
 def website(path: str):
     if path == "favicon.svg":
         return FileResponse(config.FRONTEND_DIST / path)

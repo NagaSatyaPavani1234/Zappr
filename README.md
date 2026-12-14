@@ -62,6 +62,12 @@ The phone must be on the same Wi-Fi, and Windows must allow Python:
 
 Some college Wi-Fi networks stop devices from reaching each other. A phone hotspot works instead: connect the laptop to it, then open the QR code again, because the address changes.
 
+## Put it online
+
+The `Dockerfile` builds the whole website. On [Render](https://render.com), make a new Web Service from this repository and choose the Free plan. Add `GEMINI_API_KEY`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` as environment variables there, never in this repository.
+
+On the live website anyone can open a demo shop, and each visitor gets a separate copy. The free plan sleeps when nobody uses it and erases the data when it restarts. It also blocks Gmail's sending ports, so emails only work when Zappr runs on your own computer.
+
 ## What our code does, and what AI does
 
 | Part | How it works | File |

@@ -3,9 +3,10 @@ import secrets
 from datetime import datetime, time, timedelta
 
 import pandas as pd
+from sqlalchemy import select
 
 from . import auth, config
-from .models import Activity, Business, Lead, Product
+from .models import Activity, Business, Draft, Lead, Product
 
 # name, price, in stock, delivery days, details
 CATALOGUE = {
@@ -128,12 +129,15 @@ DEMO_SHOPS = {"Boutique": ("Siri", "Siri Boutique"), "Jewellery": ("Lakshmi", "L
               "Footwear": ("Suresh", "Suresh Demo Footwear")}
 
 
-def create_demo(db, category="Boutique") -> Business:
-    """Open the demo shop of this business type. It is made the first time someone asks for it."""
-    business = db.query(Business).filter_by(is_demo=True, category=category).first()
+def create_demo(db, category="Boutique", own_copy=False) -> Business:
+    """Open the demo shop of this business type. It is made the first time someone asks for it.
+
+    On the live website every visitor gets `own_copy`, so nobody sees or spoils what another visitor typed.
+    """
+    business = None if own_copy else db.query(Business).filter_by(is_demo=True, category=category).first()
     if not business:
         owner, name = DEMO_SHOPS[category]
-        slug = name.lower().replace(" demo", "").replace(" ", "-") + "-demo"
+        slug = name.lower().replace(" demo", "").replace(" ", "-") + "-demo" + (f"-{secrets.token_hex(5)}" if own_copy else "")
         business = Business(
             email=f"{slug}@zappr.invalid", password_hash=auth.hash_password(secrets.token_hex(24)), name=name,
             owner_name=owner, category=category, slug=slug, delivery_info=DELIVERY.get(category, DEFAULT_DELIVERY), is_demo=True)
@@ -143,3 +147,17 @@ def create_demo(db, category="Boutique") -> Business:
         add_sample_leads(db, business)
         db.commit()
     return business
+
+
+def remove_old_demos(db, days=3, most=80):
+    """Live website only: demo copies nobody can open any more (a login lasts 3 days), and the oldest when there are too many."""
+    demos = db.query(Business).filter_by(is_demo=True).order_by(Business.id.desc()).all()
+    old = [b.id for n, b in enumerate(demos) if n >= most or b.created_at < config.now() - timedelta(days=days)]
+    if old:
+        theirs = select(Lead.id).where(Lead.business_id.in_(old))
+        for table in (Activity, Draft):
+            db.query(table).filter(table.lead_id.in_(theirs)).delete(synchronize_session=False)
+        for table in (Lead, Product):
+            db.query(table).filter(table.business_id.in_(old)).delete(synchronize_session=False)
+        db.query(Business).filter(Business.id.in_(old)).delete(synchronize_session=False)
+        db.commit()

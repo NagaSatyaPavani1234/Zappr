@@ -32,8 +32,12 @@ class MailError(Exception):
 
 
 def here(request: Request) -> bool:
-    """Every account on this server shares one Gmail, so only the computer that runs Zappr may send."""
-    return request.client is not None and request.client.host in ("127.0.0.1", "::1")
+    """Every account on this server shares one Gmail, so only the computer that runs Zappr may send.
+
+    On the live website, or through a tunnel (which adds these headers), nobody counts as being at the computer.
+    """
+    return (not config.PUBLIC_DEMO and request.client is not None and request.client.host in ("127.0.0.1", "::1")
+            and not any(name in request.headers for name in ("x-forwarded-for", "cf-connecting-ip", "forwarded")))
 
 
 def sent_today(db) -> int:
@@ -48,7 +52,7 @@ def reply_address(business) -> str:
 
 def status(request, business, db) -> dict:
     allowed = here(request)
-    return {"ready": config.EMAIL_READY, "allowed": allowed, "address": config.GMAIL_ADDRESS if allowed else "",
+    return {"ready": config.EMAIL_READY, "allowed": allowed, "online": config.PUBLIC_DEMO, "address": config.GMAIL_ADDRESS if allowed else "",
             "reply_to": reply_address(business),
             "left": max(0, config.EMAIL_DAILY_LIMIT - sent_today(db)), "job": _jobs.get(business.id)}
 

@@ -59,7 +59,7 @@ export default function EmailAll({ leads, onClose }) {
         )}
       </div>
     )
-  } else if (!data.allowed) body = <p>Emails can only be sent from the computer that runs Zappr. Open Zappr there to send them.</p>
+  } else if (!data.allowed) body = <p>{data.online ? 'Sending emails is switched off on this trial website. It works when Zappr runs on the shop\'s own computer.' : 'Emails can only be sent from the computer that runs Zappr. Open Zappr there to send them.'}</p>
   else if (!data.ready) body = <EmailSetup />
   else if (!people.length) body = <p>No written message is for a customer with an email address. If someone new has an email, close this box and click Write all again first. To add an email, open the customer and click Edit.</p>
   else {

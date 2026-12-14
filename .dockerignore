@@ -1,0 +1,12 @@
+.git
+.claude
+**/.env
+**/*.db
+**/*.db-*
+**/.venv
+**/venv
+**/__pycache__
+**/node_modules
+frontend/dist
+backend/model
+brand

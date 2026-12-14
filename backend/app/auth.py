@@ -7,7 +7,7 @@ from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -18,6 +18,12 @@ from .models import Business
 bearer = HTTPBearer(auto_error=False)
 BLOCKED = "This business is blocked. Please contact the Zappr admin."
 _hits = defaultdict(deque)
+
+
+def visitor(request: Request) -> str:
+    """The visitor's address, used only to count tries. Online, the host passes it on in a header."""
+    passed_on = request.headers.get("cf-connecting-ip") or request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    return passed_on[:60] or (request.client.host if request.client else "")
 
 
 def limit(key: str, most: int, seconds: int = 600):
@@ -43,7 +49,7 @@ def check_password(password: str, stored: str) -> bool:
 
 def make_token(business: Business) -> str:
     expires = datetime.now(timezone.utc) + timedelta(days=3)
-    return jwt.encode({"sub": str(business.id), "exp": expires}, config.JWT_SECRET, algorithm="HS256")
+    return jwt.encode({"sub": str(business.id), "shop": business.slug, "exp": expires}, config.JWT_SECRET, algorithm="HS256")
 
 
 def current_business(
@@ -52,6 +58,8 @@ def current_business(
     try:
         data = jwt.decode(credentials.credentials, config.JWT_SECRET, algorithms=["HS256"])
         business = db.get(Business, int(data["sub"]))
+        if business and data.get("shop", business.slug) != business.slug:
+            business = None  # the database was reset, and this number now belongs to another shop
     except (AttributeError, jwt.PyJWTError, KeyError, ValueError):
         business = None
     if not business:

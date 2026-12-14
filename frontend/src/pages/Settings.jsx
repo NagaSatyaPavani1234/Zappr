@@ -149,7 +149,7 @@ function EmailCard() {
   }
   return (
     <Card title="Email">
-      {data && !data.allowed && <p>Emails can only be set up and sent on the computer that runs Zappr.</p>}
+      {data && !data.allowed && <p>{data.online ? 'Sending emails is switched off on this trial website.' : 'Emails can only be set up and sent on the computer that runs Zappr.'}</p>}
       {data?.allowed && !data.ready && <EmailSetup />}
       {data?.allowed && data.ready && (
         <div className="space-y-4">
